@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>课程列表 · 学生选课系统</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="common.js" defer></script>
+  <script src="courses.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a id="course-home" class="brand" href="courses.html"><span class="brand-icon">选</span> 学生选课系统</a>
+    <div class="user-area">
+      <span id="student">正在加载…</span>
+      <a id="guest-login" class="text-button" href="index.html" hidden>登录并确认</a>
+      <button id="logout" class="text-button" hidden>退出登录</button>
+    </div>
+  </header>
+  <main class="course-layout">
+    <div class="page-title"><div><p class="eyebrow">2026 秋季学期 / 课程中心</p><h1>发现你的下一门课</h1><p class="muted">选择课程，构建属于你的学习计划。</p></div><span class="open-badge"><span class="dot"></span>选课进行中</span></div>
+    <p id="guest-note" class="muted" hidden>暂选保存在当前浏览器，登录后确认名额。暂选期间不占用名额。</p>
+    <section class="stats" aria-label="选课概览">
+      <div class="panel stat"><span>本学期课程</span><strong>5 <small>门</small></strong></div>
+      <div class="panel stat"><span id="selection-label">我的已选</span><strong id="selected-count">0 <small>门</small></strong></div>
+      <div class="panel stat"><span id="credits-label">已选总学分</span><strong id="credits">0 <small>学分</small></strong></div>
+    </section>
+    <section class="panel catalog">
+      <div class="catalog-header"><h2>课程列表</h2><form id="search-form" action="api/courses" method="get"><label class="sr-only" for="keyword">课程名、教师或编号</label><input id="keyword" name="keyword" placeholder="搜索课程名、教师或编号"><button class="primary" type="submit">查询</button><button id="refresh" type="button" class="secondary">全部课程</button></form></div>
+      <p id="merge-message" class="message catalog-message" role="status" aria-live="polite"></p>
+      <p id="message" class="message catalog-message" role="status" aria-live="polite"></p>
+      <div class="table-scroll"><table><thead><tr><th>课程 / 编号</th><th>授课教师</th><th>学分</th><th>上课时间</th><th>剩余名额</th><th>操作</th></tr></thead><tbody id="course-list"></tbody></table></div>
+      <p id="empty" class="empty" hidden>没有匹配的课程，请尝试其他关键词。</p>
+    </section>
+    <details class="demo-guide panel"><summary>课堂演示：查看 GET 与 POST 交互 <span>DevTools ↗</span></summary><p>按 F12 打开 Network → Fetch/XHR。勾选 Preserve log（保留日志），查询时查看 GET 的 Query String Parameters；选课或退课时查看 POST 的 Payload → Form Data；Response 中可查看后端返回的 JSON。</p><pre>GET  api/courses?keyword=Java
+POST api/courses    action=select&amp;courseId=CS101
+POST api/courses    action=drop&amp;courseId=CS101</pre><p>课程及账号写在 Java 代码中。退出登录后选课记录仍在；重启或重新部署应用后，所有选课记录恢复初始状态。</p></details>
+  </main>
+  <footer>课堂模拟系统 · 仅演示登录、查询、选课和退课</footer>
+</body>
+</html>

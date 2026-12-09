@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 · 学生选课系统</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="common.js" defer></script>
+  <script src="login.js" defer></script>
+</head>
+<body class="login-page">
+  <header class="site-header"><a class="brand" href="index.html"><span class="brand-icon">选</span> 学生选课系统</a><span class="tag">JAVA WEB · 课堂演示</span></header>
+  <main class="login-layout">
+    <section class="intro">
+      <p class="eyebrow">COURSE SELECTION / 2026 秋季学期</p>
+      <h1>从一门好课，<br>开始新的探索。</h1>
+      <p class="muted">浏览课程、选择所爱，在这里安排你的学习计划。</p>
+      <div class="intro-note"><span class="dot"></span>选课通道已开放<span>共 5 门课程</span></div>
+    </section>
+    <section class="panel login-card">
+      <p class="eyebrow">欢迎回来</p><h2>登录选课系统</h2><p class="muted">请输入模拟学生账号，进入课程列表。</p>
+      <form id="login-form" action="api/login" method="post">
+        <label for="studentId">学号</label><input id="studentId" name="studentId" value="20260001" autocomplete="username" required>
+        <label for="password">密码</label><input id="password" name="password" type="password" value="demo123" autocomplete="current-password" required>
+        <button class="primary wide" type="submit">登录系统 <span>→</span></button>
+      </form>
+      <p id="message" class="message" role="status" aria-live="polite"></p>
+      <p class="message"><a class="text-button" href="courses.html?guest=1">访客选课 →</a></p>
+      <p class="account-hint">演示学号：20260001 / 20260002<br>统一密码：demo123</p>
+    </section>
+  </main>
+  <footer>Java Servlet + Tomcat · 静态 HTML / CSS / JavaScript · 内存模拟数据</footer>
+</body>
+</html>

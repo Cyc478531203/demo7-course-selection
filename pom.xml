@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>cn.edu</groupId>
+  <artifactId>demo7</artifactId>
+  <version>1.0-SNAPSHOT</version>
+  <name>demo7 - 学生选课系统</name>
+  <packaging>war</packaging>
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <maven.compiler.source>21</maven.compiler.source>
+    <maven.compiler.target>21</maven.compiler.target>
+  </properties>
+  <dependencies>
+    <!-- 原生 JDBC 驱动，不是业务框架，部署时随 WAR 放入 WEB-INF/lib。 -->
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <version>42.7.14</version>
+      <!-- 驱动的静态检查注释库并非运行必需，排除后仅打包 PostgreSQL 驱动本身。 -->
+      <exclusions>
+        <exclusion><groupId>org.checkerframework</groupId><artifactId>checker-qual</artifactId></exclusion>
+      </exclusions>
+    </dependency>
+    <!-- Servlet 是 Tomcat 提供的标准 API，provided 表示不打进 WAR。 -->
+    <dependency>
+      <groupId>jakarta.servlet</groupId>
+      <artifactId>jakarta.servlet-api</artifactId>
+      <version>6.1.0</version>
+      <scope>provided</scope>
+    </dependency>
+  </dependencies>
+  <build>
+    <finalName>demo7</finalName>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-war-plugin</artifactId>
+        <version>3.4.0</version>
+      </plugin>
+    </plugins>
+  </build>
+</project>
