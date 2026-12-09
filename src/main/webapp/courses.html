@@ -32,9 +32,11 @@
       <div class="table-scroll"><table><thead><tr><th>课程 / 编号</th><th>授课教师</th><th>学分</th><th>上课时间</th><th>剩余名额</th><th>操作</th></tr></thead><tbody id="course-list"></tbody></table></div>
       <p id="empty" class="empty" hidden>没有匹配的课程，请尝试其他关键词。</p>
     </section>
-    <details class="demo-guide panel"><summary>课堂演示：查看 GET 与 POST 交互 <span>DevTools ↗</span></summary><p>按 F12 打开 Network → Fetch/XHR。勾选 Preserve log（保留日志），查询时查看 GET 的 Query String Parameters；选课或退课时查看 POST 的 Payload → Form Data；Response 中可查看后端返回的 JSON。</p><pre>GET  api/courses?keyword=Java
-POST api/courses    action=select&amp;courseId=CS101
-POST api/courses    action=drop&amp;courseId=CS101</pre><p>课程及账号写在 Java 代码中。退出登录后选课记录仍在；重启或重新部署应用后，所有选课记录恢复初始状态。</p></details>
+    <details class="demo-guide panel"><summary>课堂演示：GET / POST / PUT / DELETE <span>DevTools ↗</span></summary><p>按 F12 打开 Network → Fetch/XHR，勾选 Preserve log。登录使用 POST 表单，查询使用 GET，选课使用 PUT，退课或退出使用 DELETE；Response 中可以查看 JSON。</p><pre>POST   api/sessions                 studentId=20260001&amp;password=demo123
+GET    api/courses?keyword=Java
+PUT    api/selections/CS101
+DELETE api/selections/CS101
+DELETE api/sessions/current</pre><p>正式选课经 DAO 保存到 PostgreSQL，退出登录或重启应用后仍保留。访客暂选保存在 Cookie 中，登录后按照剩余名额确认。</p></details>
   </main>
   <footer>课堂模拟系统 · 仅演示登录、查询、选课和退课</footer>
 </body>
