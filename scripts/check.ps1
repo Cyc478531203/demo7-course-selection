@@ -58,7 +58,7 @@ function Stop-CheckTomcat {
 Push-Location $project
 try {
     & "$PSScriptRoot\start-db.ps1"
-    if (!$SkipBuild) { Invoke-Checked $maven @('-B','clean','package') }
+    if (!$SkipBuild) { Invoke-Checked $maven @('-B','-ntp','clean','package') }
     $libs = @(Get-ChildItem "$project\target\demo7\WEB-INF\lib" -Filter '*.jar')
     if ($libs.Count -ne 1 -or $libs[0].Name -ne 'postgresql-42.7.14.jar') {
         throw 'Expected only the PostgreSQL JDBC driver in WEB-INF/lib'
@@ -70,6 +70,8 @@ try {
     Invoke-Checked "$jdk\bin\java.exe" ($javaArgs + 'cleanup')
     Start-CheckTomcat $checkUrl
     Invoke-Checked 'node.exe' @('tests/http-check.mjs')
+    Invoke-Checked "$jdk\bin\java.exe" ($javaArgs + 'cleanup')
+    Invoke-Checked 'node.exe' @('tests/rest-check.mjs')
     Stop-CheckTomcat
     Start-CheckTomcat $checkUrl
     Invoke-Checked 'node.exe' @('tests/edge-check.mjs','persistence')

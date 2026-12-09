@@ -1,86 +1,74 @@
-# demo7 · 学生选课系统
+# demo7 · 原生 Servlet 选课系统
 
-这是在原有 IDEA J2EE / Maven Web 模板上接入的选课系统，保留项目名 `demo7`、Java 包名 `cn.edu.demo7` 和 WAR 项目结构。项目只有两个 Servlet、两个静态 HTML 页面，使用 PostgreSQL 和原生 JDBC 持久化正式选课，通过 DAO 分离数据访问，不使用第三方业务框架。
+这是原有 Servlet + PostgreSQL + DAO 选课系统的独立项目。保留两个 Servlet、两个静态页面、`cn.edu.demo7` 包名、五门课程、访客暂选、登录合并、正式选退课、搜索、学分统计和单账号单会话规则。没有 Spring、ORM、第三方 JSON 库或连接池。
 
-## PostgreSQL 与 DAO 更新
+实验一已分离到同级的 **web开发实验一** 文件夹，使用独立仓库 `course-system-lab1`；本仓库 `demo7-course-selection` 仅管理原选课系统及其后续改动。
 
-先运行 `scripts/start-db.ps1` 启动独立本地 PostgreSQL，再在 IDEA 中重新加载 Maven 并重启原 Tomcat 实例。正式库为 `demo7`，端口为 `55432`；随机密码位于项目外部配置中，不进入源码或 WAR。详细结构、SQL、配置和检查方法见 [PostgreSQL 与 DAO 说明](docs/POSTGRESQL-DAO.md)，检查结果见 [自检报告](docs/CHECK-REPORT.md)。
+## 版本管理
 
-## 在已经打开的 IDEA 中运行
+- `main` / `v1.0.0-servlet-baseline`：从改 Spring MVC 前的备份原样恢复的 Servlet + PostgreSQL + DAO 版本，先独立提交并上传。
+- `feature/restful-selection-api`：`1.1.0-SNAPSHOT`，将动作式接口改为资源化 REST 风格接口，通过 PR 提交；合并前 main 保持原版。
+- 后续改动从主分支建立功能分支，运行自检、提交代码、推送分支并创建 PR；不直接覆盖原版提交，不强制推送或重写历史。
 
-1. 如果 IDEA 提示 Maven 项目有变更，点击 **Load Maven Changes / 加载 Maven 更改**，或点击 Maven 工具窗口的 **Reload All Maven Projects**。
-2. 右上角运行配置选择 **demo7 - Course Selection**，点击绿色运行按钮（Shift+F10）。也可以沿用原来的 **Tomcat 11.0.27** 配置，它的部署名称和 context 保持兼容。
-3. 浏览器打开 **http://127.0.0.1:8081/demo7_war_exploded/**。
-4. 学号 `20260001` / `20260002`，密码均为 `demo123`。
-5. 停止或修改 Java 后重新启动，使用 IDEA 的停止和运行按钮。需要调试时在 Servlet 中设置断点，使用 Shift+F9。
+本次 API 是有意的接口升级：旧版 `POST api/courses + action=select/drop` 与 `api/login` 不再作为运行接口。DAO 的 SQL、事务、课程行锁、表结构及正式库数据保持不变；旧接口可在原版标签查看和运行。
 
-运行配置使用本机已登记的 **Tomcat 11.0.27**，JDK 为本机 **21**；部署产物为 `demo7:war exploded`，Application context 为 `/demo7_war_exploded`，HTTP 端口为 `8081`。没有修改全局 Tomcat 配置。
+## 环境和运行
 
-## 代码讲解顺序
+JDK 21、Maven 3.9.x、Tomcat 11.0.27 / Jakarta Servlet 6.1、独立 PostgreSQL。`pom.xml` 仅声明 Servlet API（provided）和 `org.postgresql:postgresql:42.7.14`。WAR 中只有 PostgreSQL 驱动，无框架。
 
-```text
-src/main/java/cn/edu/demo7/
-  LoginServlet.java     POST 登录/退出，GET 查询当前用户
-  LoginSession.java     单账号单会话、顶号校验、会话清理
-  CourseServlet.java    查询课程、暂选、正式选退课和登录合并
-  GuestCourses.java     读取、设置和清除访客暂选 Cookie
-src/main/webapp/
-  index.html            静态登录页
-  courses.html          静态选课页
-  login.js              登录请求、传递合并提示与顶号提示
-  courses.js            访客和登录模式、课程操作、合并提示与顶号通知
-  common.js             fetch、JSON 响应处理与会话失效跳转
-  style.css             共用样式
-  WEB-INF/web.xml       两个 Servlet 的注册和 URL 映射
-```
+本机先执行 `scripts/start-db.ps1` 启动 PostgreSQL，再执行 `mvn clean package` 生成 `target/demo7.war`。默认数据库为 `demo7`，端口 55432；真实密码只保存在项目外部，不进入源码或 WAR。安装、建库、配置及异机运行方法见 [PostgreSQL 与 DAO 说明](docs/POSTGRESQL-DAO.md)。可用 `DEMO7_DB_URL`、`DEMO7_DB_USER`、`DEMO7_DB_PASSWORD` 或 `-Ddemo7.db.*` 覆盖配置。
 
-原模板的 `HelloServlet.java` 和 `index.jsp` 已备份并移出项目，避免多出第三个 Servlet 或 JSP 欢迎页。原先完整源码和 IDEA 配置已备份在 `D:\download\codex-data\backups` 中，以 `demo7-before-course-system-` 开头的目录下。
+IDEA 中打开本项目并重新加载 Maven，SDK 和 Maven Runner 使用 JDK 21，运行 **demo7 - Course Selection**（Tomcat 11）。本机沿用端口 8081、上下文 `/demo7_war_exploded`，访问 `http://localhost:8081/demo7_war_exploded/`。标准 WAR 部署时上下文为 `/demo7`，例如 `http://localhost:8080/demo7/`。前端使用相对地址，两种上下文均可运行。
 
-账号和密码校验保留在原 Java 中。原有五门课程由初始化 SQL 写入 PostgreSQL；正式选课经 DAO 写入数据库，退出、重启或重新部署应用后仍会保留。实现登录校验、中文搜索、两学生选课隔离、重复选课校验、名额检查、退课和学分统计。CS104 只有一个空位，CS105 初始已满。演示两个学生时请使用不同浏览器或普通/无痕窗口。
+虚构演示账号：`20260001` / `20260002`，密码均为 `demo123`，姓名为张同学、李同学。两学生演示请使用不同浏览器会话。
 
-## 访客暂选与登录合并
+## REST API
 
-1. 在登录页点击 **访客选课**。在原课程页搜索课程，点击 **暂选** 或 **取消暂选**。刷新后会恢复这个浏览器的暂选记录。
-2. 点击 **登录并确认**，用同一个浏览器提交原来的登录表单。密码校验通过后自动合并，课程页显示本次已确认、原本已选和名额已满的课程。
-3. 演示名额冲突时，在访客窗口先暂选 `CS104`，再用另一个浏览器登录 `20260002` 正式选中它。回到访客窗口用 `20260001` 登录，系统会提示这门课已满，其他有名额的课程仍可合并。
+API 路径相对于应用上下文；返回 UTF-8 JSON 和 `Cache-Control: no-store`，沿用 Cookie/Session 登录。资源分为课程、正式选课、访客暂选和当前登录会话。
 
-- **访客 Cookie**。访客请求使用 `api/courses?guest=1`。暂选时，Servlet 通过 `Set-Cookie` 为该课程保存一个值为 `1` 的 Cookie，例如 `DEMO7_DRAFT_CS101`。Cookie 默认保存七天，浏览器后续会随同应用内请求发回它。取消暂选时，Servlet 将对应 Cookie 的 `Max-Age` 设为 `0`。各课程独立保存，避免不同标签页暂选不同课程时覆盖彼此的记录。
-- **登录后确认**。`LoginServlet` 先验证账号密码并建立登录会话，再读取请求中的暂选 Cookie。Cookie 中的课程编号只代表意向。服务端逐门校验课程编号、重复选课和剩余名额，保留正式选课与合并共用的锁，并经 DAO 的数据库事务写入正式选课表。暂选期间不占用名额。
-- **合并结果**。处理完毕后，服务端清除本次处理的暂选 Cookie，并随登录 JSON 返回 `mergeMessage`。前端用 `sessionStorage` 把这条提示带到课程页。密码错误时暂选保留，已经正式选过的课程保留一份，名额已满的课程跳过并提示。
-
-## 同一账号异地登录演示
-
-1. 用普通窗口登录 `20260001`，选一门课并保持课程页打开。
-2. 用无痕窗口或另一浏览器登录同一个账号。新会话可继续查看和操作该账号的选课记录。
-3. 新登录生效后，旧窗口通过已建立的长轮询立即收到顶号结果，自动跳回登录页并显示“账号已在其他会话登录，请重新登录。”
-4. 如果第二个窗口改用 `20260002`，两个账号可以同时使用。实体设备演示时，两台设备需要访问同一个可达的 Tomcat 实例。本项目的默认演示地址是本机回环地址。
-
-两个普通标签页通常共享 `JSESSIONID`，请用独立浏览器会话演示。判定依据是同一学号的新会话，同 IP 的两个独立会话也能演示顶号。
-
-## 实现原理
-
-- **Servlet、Cookie 与 Session**。密码校验成功后，`LoginServlet` 建立新的 `HttpSession`。Tomcat 通过 `JSESSIONID` Cookie 识别浏览器的会话，`LoginSession` 对象绑定在服务端的 Session 中。
-- **按学号登记登录**。`ConcurrentHashMap.compute` 将同一学号的登记切换到新会话，并将旧登录凭据标记为已替换。会话退出或超时时，`HttpSessionBindingListener` 按学号和凭据一起清理，旧会话的清理不会删除新登记。这张表保存在单个 Tomcat 应用实例内。
-- **后端授权**。查询当前用户和正式选课操作都经过会话校验。旧凭据收到 HTTP `401` 和 JSON 业务码 `SESSION_REPLACED`，未登录或会话过期收到 `LOGIN_REQUIRED`。访客接口只读取公开课程信息和当前浏览器的暂选数据。
-- **Servlet 异步长轮询**。课程页用原生 `fetch` 发出 `GET api/login?wait=1`。Servlet 通过 `startAsync()` 暂挂请求并释放处理线程。新登录一旦替换旧会话，后端立刻恢复旧窗口的等待请求，返回 `401` 和 `SESSION_REPLACED`，由 `common.js` 跳转并让 `login.js` 显示提示。一次等待最多持续 25 秒，会话正常时浏览器随即建立下一次等待。长轮询不续期，30 分钟空闲超时从上一次普通鉴权请求计算。
-
-## DevTools 展示 GET 和 POST
-
-登录前按 F12，进入 Network，勾选 Preserve log，选择 Fetch/XHR。
-
-| 操作 | 方法及地址 | 参数位置 |
+| 方法 | 路径 | 含义 |
 | --- | --- | --- |
-| 登录 | POST `api/login` | Payload → Form Data：studentId、password |
-| 查询课程 | GET `api/courses?keyword=Java` | Query String Parameters：keyword |
-| 访客查询和暂选 | GET / POST `api/courses?guest=1` | GET 读取 Cookie，POST 使用 action 和 courseId 并返回 Set-Cookie |
-| 选课 | POST `api/courses` | Form Data：action=select、courseId=CS101 |
-| 退课 | POST `api/courses` | Form Data：action=drop、courseId=CS101 |
-| 当前用户 | GET `api/login` | 通过 Cookie 传递会话 |
-| 等待会话变化 | GET `api/login?wait=1` | 通过 Cookie 传递会话，顶号时立即响应 |
-| 退出 | POST `api/login` | Form Data：action=logout |
+| POST | `api/sessions` | 登录，创建会话；表单为 studentId、password |
+| GET | `api/sessions/current` | 查询当前学生 |
+| GET | `api/sessions/current?wait=1` | 原异步长轮询，等待顶号或超时 |
+| DELETE | `api/sessions/current` | 退出，重复退出不产生额外状态变化 |
+| GET | `api/courses?keyword=Java` | 查询课程列表；保留原五门课程与统计 |
+| GET | `api/courses/{courseId}` | 查询一门课程 |
+| GET | `api/selections` | 当前学生的正式选课列表 |
+| GET | `api/selections/{courseId}` | 一条正式选课记录 |
+| POST | `api/selections` | 表单 courseId，新建正式选课；重复提交返回 409 |
+| PUT | `api/selections/{courseId}` | 幂等地确保已选；无请求体，已选时保持不变 |
+| DELETE | `api/selections/{courseId}` | 退掉自己的课程；不存在时返回 404 |
+| GET/POST | `api/draft-selections` | 查看暂选列表 / 通过表单 courseId 新增暂选 |
+| GET/PUT/DELETE | `api/draft-selections/{courseId}` | 查看 / 幂等暂选 / 取消暂选 |
 
-Headers 可见请求方法和 HTTP 状态；Response / Preview 可见后端 JSON。GET 用 URL 参数，POST 使用表单请求体 `application/x-www-form-urlencoded`；浏览器用 JSESSIONID Cookie 保持登录。课程操作后自动发出一个 GET 更新表格，注意在 Network 中选中对应的 POST 请求查看。
+`GET api/courses?guest=1` 继续提供原访客课程浏览；正式选课资源始终要求会话认证，不能用 guest、studentId 等查询参数冒充学生。资源 OPTIONS 返回适当的 Allow；集合和成员的 HTTP 方法不匹配时返回 405。
 
-正常操作返回 200，参数错误返回 400，未登录或密码错误返回 401，重复选课或名额不足返回 409。所有业务响应均为 UTF-8 JSON。
+POST、PUT 创建资源返回 **201** 和 **Location**；重复 PUT 返回 200 且不会重复占名额。参数错误 400、身份失败 401、不存在 404、重复新增或名额不足 409、不支持表单媒体类型 415、数据库故障 503。删除后重复删除可能返回 404，但数据仍保持已删除状态。PUT/DELETE 的课程编号放在路径中，不使用 action 或请求体。
 
-`pom.xml` 只包含 Tomcat 提供的标准 `jakarta.servlet-api`（provided）和 PostgreSQL JDBC 驱动。Maven 只负责构建；没有引入 Spring、MyBatis 或其他业务框架。
+方法语义参考 [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#name-method-definitions)。`UPDATE` 是常见数据库动作名，本系统实际使用标准 HTTP 的 GET、POST、PUT、DELETE。
+
+## 保留的业务规则
+
+正式选课通过原 JDBC DAO 写入 PostgreSQL，退出或重启后记录仍保留。联合主键防重复，事务和课程行锁保证不会超额选课。CS104 只有一个初始空位，CS105 初始满员；不是实验一的四门统一课程。
+
+访客暂选仍保存在七天有效的 HttpOnly Cookie 中，按课程独立更新，不占用正式名额。登录时校验密码并建立会话，再按原规则合并暂选：有名额的确认、原本已选的保留一份、满员或无效的跳过并提示；数据库故障时保留暂选以便重试。
+
+同一学号只保留最近登录的会话，原会话通过 Servlet 异步长轮询立即收到 `401 / SESSION_REPLACED` 并回登录页。长轮询不续期，30 分钟空闲时间依据上一次普通鉴权请求计算。同一浏览器的普通标签页共享 Cookie，演示顶号需要无痕窗口或其他浏览器。
+
+## 课堂 DevTools 演示
+
+打开 F12 → Network → Fetch/XHR，勾选 Preserve log：
+
+1. 登录：观察 `POST api/sessions` 的 Form Data、201、Location 和响应 JSON。
+2. 查询：观察 `GET api/courses?keyword=Java` 的查询参数和课程 JSON。
+3. 点击选课：观察 `PUT api/selections/CS101`，首次 201，重复 PUT 200，不会重复占名额。
+4. 点击退课：观察 `DELETE api/selections/CS101`，退出则为 `DELETE api/sessions/current`。
+
+也可在当前页面控制台调用 `fetch('api/selections', {method:'POST', body:new URLSearchParams({courseId:'CS101'})})`，观察“集合 POST 创建”与“成员 PUT 幂等确认”的区别。查看请求和响应时不要发布密码、Cookie 或真实数据库凭证截图。
+
+## 自检
+
+运行 `scripts/check.ps1`：在独立 `demo7_check` 库执行原 DAO 事务、约束和并发检查，再验证迁移后的原业务 HTTP 流程、四方法 REST 边界、重启持久化及数据库故障。只清理测试库，不清理正式 `demo7` 数据。Node.js 仅用于测试，不是 Web 应用运行依赖。另使用本机 Edge 验证实际网页交互，不增加应用运行依赖。
+
+本次结果见 [REST API 自检记录](docs/REST-CHECKS.md)。[旧自检记录](docs/CHECK-REPORT.md)保留为历史资料；已恢复原版可通过 Git 标签查阅。

@@ -9,13 +9,17 @@ import java.util.Map;
 import java.util.Set;
 import cn.edu.demo7.dao.DataAccessException;
 
-/** 登录、会话查询、退出：账号直接写在代码中。 */
+/** 会话资源：POST 创建登录会话，GET 查询当前会话，DELETE 退出。 */
 public class LoginServlet extends HttpServlet {
     private static final Map<String, String> STUDENTS = Map.of(
             "20260001", "张同学", "20260002", "李同学");
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        if (!currentSession(request)) {
+            rejectPath(request, response);
+            return;
+        }
         boolean wait = "1".equals(request.getParameter("wait"));
         if (wait && request.getDispatcherType() != DispatcherType.ASYNC
                 && LoginSession.waitForChange(request)) return;
@@ -29,14 +33,12 @@ public class LoginServlet extends HttpServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
         request.setCharacterEncoding("UTF-8");
-        String action = request.getParameter("action");
-        if ("logout".equals(action)) {
-            LoginSession.signOut(request);
-            reply(response, 200, "{\"message\":\"已退出登录\"}");
+        if (!collection(request)) {
+            rejectPath(request, response);
             return;
         }
-        if (action != null && !"login".equals(action)) {
-            reply(response, 400, "{\"message\":\"无效的操作\"}");
+        if (request.getParameter("action") != null) {
+            reply(response, 400, "{\"message\":\"会话操作由 HTTP 方法决定，不接受 action 参数\"}");
             return;
         }
         String studentId = request.getParameter("studentId");
@@ -59,8 +61,46 @@ public class LoginServlet extends HttpServlet {
             }
             for (String courseId : draft) GuestCourses.write(request, response, courseId, false);
         }
-        reply(response, 200, "{\"message\":\"登录成功\",\"name\":"
+        response.setHeader("Location", request.getContextPath() + "/api/sessions/current");
+        reply(response, 201, "{\"message\":\"登录成功\",\"name\":"
                 + quote(STUDENTS.get(studentId)) + ",\"mergeMessage\":" + quote(mergeMessage) + "}");
+    }
+
+    @Override
+    protected void doDelete(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        if (!currentSession(request)) {
+            rejectPath(request, response);
+            return;
+        }
+        LoginSession.signOut(request);
+        reply(response, 200, "{\"message\":\"已退出登录\"}");
+    }
+
+    @Override
+    protected void doOptions(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        if (!collection(request) && !currentSession(request)) {
+            rejectPath(request, response);
+            return;
+        }
+        response.setHeader("Allow", collection(request) ? "POST, OPTIONS" : "GET, HEAD, DELETE, OPTIONS");
+        reply(response, 200, "{}");
+    }
+
+    private static boolean collection(HttpServletRequest request) {
+        return request.getPathInfo() == null || "/".equals(request.getPathInfo());
+    }
+
+    private static boolean currentSession(HttpServletRequest request) {
+        return "/current".equals(request.getPathInfo());
+    }
+
+    private static void rejectPath(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        if (collection(request) || currentSession(request)) {
+            response.setHeader("Allow", collection(request) ? "POST, OPTIONS" : "GET, HEAD, DELETE, OPTIONS");
+            reply(response, 405, "{\"message\":\"当前会话资源不支持该 HTTP 方法\"}");
+        } else {
+            reply(response, 404, "{\"message\":\"会话资源不存在\"}");
+        }
     }
 
     // 统一返回 JSON；不依赖第三方 JSON 库。

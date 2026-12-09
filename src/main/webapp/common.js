@@ -1,4 +1,4 @@
-// GET 参数放 URL，POST 参数放请求体；后端统一返回 JSON。
+// HTTP 方法表达操作；查询参数放 URL，POST 表单放请求体，DELETE/PUT 使用资源路径。
 async function request(url, method = 'GET', data) {
   const options = { method };
   if (data) options.body = new URLSearchParams(data);

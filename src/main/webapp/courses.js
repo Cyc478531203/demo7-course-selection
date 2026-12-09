@@ -34,10 +34,9 @@ async function loadCourses() {
     button.addEventListener('click', async () => {
       button.disabled = true;
       try {
-        const url = guest ? 'api/courses?guest=1' : 'api/courses';
-        const result = await request(url, 'POST', {
-          action: course.selected ? 'drop' : 'select', courseId: course.id
-        });
+        const collection = guest ? 'api/draft-selections' : 'api/selections';
+        const result = await request(collection + '/' + encodeURIComponent(course.id),
+          course.selected ? 'DELETE' : 'PUT');
         showMessage(result.message + '：' + course.name);
         await loadCourses();
       } catch (error) {
@@ -63,7 +62,7 @@ document.querySelector('#refresh').addEventListener('click', () => {
 });
 document.querySelector('#logout').addEventListener('click', async () => {
   try {
-    await request('api/login', 'POST', { action: 'logout' });
+    await request('api/sessions/current', 'DELETE');
     location.replace('index.html');
   } catch (error) {
     showMessage(error.message, true);
@@ -73,7 +72,7 @@ document.querySelector('#logout').addEventListener('click', async () => {
 async function watchSession() {
   while (true) {
     try {
-      await request('api/login?wait=1');
+      await request('api/sessions/current?wait=1');
     } catch (error) {
       if (error.status === 401) return;
       // 连接中断时短暂等待，再重新建立长轮询。
@@ -92,7 +91,7 @@ async function watchSession() {
       document.querySelector('#selection-label').textContent = '我的暂选';
       document.querySelector('#credits-label').textContent = '暂选总学分';
     } else {
-      const student = await request('api/login');
+      const student = await request('api/sessions/current');
       document.querySelector('#student').textContent = student.name + ' · ' + student.studentId;
       document.querySelector('#logout').hidden = false;
       document.querySelector('#merge-message').textContent = sessionStorage.getItem('demo7.mergeMessage') || '';
