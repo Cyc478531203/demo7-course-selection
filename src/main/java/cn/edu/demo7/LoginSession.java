@@ -148,6 +148,11 @@ final class LoginSession implements HttpSessionBindingListener {
         return true;
     }
 
+    static String auditStudent(HttpServletRequest request) {
+        LoginSession login = read(request.getSession(false));
+        return login == null ? null : login.studentId;
+    }
+
     private static LoginSession read(HttpSession session) {
         if (session == null) return null;
         try {

@@ -19,6 +19,9 @@ CREATE TABLE IF NOT EXISTS demo7_selection (
     PRIMARY KEY (student_id, course_id)
 );
 CREATE INDEX IF NOT EXISTS demo7_selection_course_idx ON demo7_selection(course_id);
+-- 兼容已有数据库，原有选课记录会自动获得 ID，原联合主键保持不变。
+ALTER TABLE demo7_selection ADD COLUMN IF NOT EXISTS selection_id BIGINT GENERATED ALWAYS AS IDENTITY;
+CREATE UNIQUE INDEX IF NOT EXISTS demo7_selection_id_idx ON demo7_selection(selection_id);
 COMMENT ON TABLE demo7_selection IS '正式选课记录，联合主键禁止同一学生重复选择同一课程';
 COMMENT ON COLUMN demo7_selection.selected_at IS '该条正式选课成功写入数据库的时间';
 COMMENT ON COLUMN demo7_course.occupied IS '原系统中其他模拟学生已占用的固定人数';
