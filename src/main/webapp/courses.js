@@ -9,6 +9,10 @@ async function loadCourses() {
   if (guest) query.set('guest', '1');
   const data = await request('api/courses?' + query);
   if (version !== catalogRequest) return;
+  const deadline = new Date(data.selectionDeadline).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false });
+  document.querySelector('#selection-window').textContent = data.selectionOpen
+    ? `选课截止时间 ${deadline}（北京时间）`
+    : `选课已截止（${deadline}，北京时间），仍可退课。`;
   document.querySelector('#selected-count').textContent = data.selectedCount + ' 门';
   document.querySelector('#credits').textContent = data.credits + ' 学分';
   list.replaceChildren();
@@ -28,21 +32,23 @@ async function loadCourses() {
     const button = document.createElement('button');
     const selectLabel = guest ? '暂选' : '选课';
     const dropLabel = guest ? '取消暂选' : '退课';
-    button.textContent = course.selected ? dropLabel : course.remaining > 0 ? selectLabel : '已满';
+    button.textContent = course.selected ? dropLabel : !data.selectionOpen ? '已截止' : course.remaining > 0 ? selectLabel : '已满';
     button.className = course.selected ? 'secondary' : 'primary';
-    button.disabled = !course.selected && course.remaining === 0;
+    button.disabled = !course.selected && (!data.selectionOpen || course.remaining <= 0);
+    const canClick = !button.disabled;
     button.addEventListener('click', async () => {
       button.disabled = true;
       try {
         const collection = guest ? 'api/draft-selections' : 'api/selections';
-        const result = await request(collection + '/' + encodeURIComponent(course.id),
+        const resourceId = course.selected && !guest ? course.selectionId : course.id;
+        const result = await request(collection + '/' + encodeURIComponent(resourceId),
           course.selected ? 'DELETE' : 'PUT');
         showMessage(result.message + '：' + course.name);
         await loadCourses();
       } catch (error) {
         showMessage(error.message, true);
       } finally {
-        button.disabled = false;
+        button.disabled = !canClick;
       }
     });
     row.insertCell().append(button);

@@ -1,24 +1,23 @@
 package cn.edu.demo7.dao.jdbc;
 
 import cn.edu.demo7.dao.SelectionDao;
+import cn.edu.demo7.SelectionWindow;
 import cn.edu.demo7.db.Database;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Set;
 
 /** JDBC DAO：正式选课记录的增删查全部集中在这里，Servlet 中不出现 SQL。 */
 public final class JdbcSelectionDao implements SelectionDao {
     @Override
-    public Map<String, Set<String>> findAll() {
+    public Map<String, Map<String, Long>> findAll() {
         try (var connection = Database.connect();
-             var statement = connection.prepareStatement("SELECT student_id, course_id FROM demo7_selection");
+             var statement = connection.prepareStatement("SELECT student_id, course_id, selection_id FROM demo7_selection");
              var rows = statement.executeQuery()) {
-            Map<String, Set<String>> selections = new HashMap<>();
+            Map<String, Map<String, Long>> selections = new HashMap<>();
             while (rows.next()) selections.computeIfAbsent(rows.getString("student_id"),
-                    id -> new HashSet<>()).add(rows.getString("course_id"));
+                    id -> new HashMap<>()).put(rows.getString("course_id"), rows.getLong("selection_id"));
             return selections;
         } catch (SQLException error) { throw Database.failure(error); }
     }
@@ -30,46 +29,67 @@ public final class JdbcSelectionDao implements SelectionDao {
     }
 
     @Override
-    public SelectionResult select(String studentId, String courseId) {
+    public Selection select(String studentId, String courseId) {
         try (var connection = Database.connect()) {
             connection.setAutoCommit(false);
             try {
                 int freeSeats = lockCourse(connection, courseId);
                 // 保留原逻辑的判断顺序：先检查重复，再检查是否已满。
                 try (var duplicate = connection.prepareStatement(
-                        "SELECT 1 FROM demo7_selection WHERE student_id = ? AND course_id = ?")) {
+                        "SELECT selection_id FROM demo7_selection WHERE student_id = ? AND course_id = ?")) {
                     duplicate.setString(1, studentId);
                     duplicate.setString(2, courseId);
                     try (var rows = duplicate.executeQuery()) {
-                        if (rows.next()) { connection.commit(); return SelectionResult.ALREADY_SELECTED; }
+                        if (rows.next()) {
+                            long id = rows.getLong(1);
+                            connection.commit();
+                            return new Selection(SelectionResult.ALREADY_SELECTED, id);
+                        }
                     }
                 }
                 if (count(connection, courseId) >= freeSeats) {
                     connection.commit();
-                    return SelectionResult.FULL;
+                    return new Selection(SelectionResult.FULL, null);
                 }
-                try (var insert = connection.prepareStatement(
-                        "INSERT INTO demo7_selection (student_id, course_id) VALUES (?, ?)")) {
+                Long id;
+                // 在拿到课程锁后以数据库实时时钟判断，避免排队跨过截止时间后仍写入。
+                try (var insert = connection.prepareStatement("""
+                        INSERT INTO demo7_selection (student_id, course_id)
+                        SELECT ?, ? WHERE clock_timestamp() < ?
+                        RETURNING selection_id
+                        """)) {
                     insert.setString(1, studentId);
                     insert.setString(2, courseId);
-                    insert.executeUpdate();
+                    insert.setObject(3, SelectionWindow.DEADLINE);
+                    try (var rows = insert.executeQuery()) { id = rows.next() ? rows.getLong(1) : null; }
                 }
                 connection.commit();
-                return SelectionResult.ADDED;
+                return new Selection(id == null ? SelectionResult.CLOSED : SelectionResult.ADDED, id);
             } catch (SQLException error) { connection.rollback(); throw error; }
         } catch (SQLException error) { throw Database.failure(error); }
     }
 
     @Override
-    public boolean drop(String studentId, String courseId) {
+    public boolean drop(String studentId, long selectionId) {
         try (var connection = Database.connect()) {
             connection.setAutoCommit(false);
             try {
-                lockCourse(connection, courseId);
+                // 和选课一样先锁课程行。删除条件同时校验记录 ID 和当前学号。
+                try (var lock = connection.prepareStatement("""
+                        SELECT c.course_id FROM demo7_course c
+                        JOIN demo7_selection s ON s.course_id = c.course_id
+                        WHERE s.student_id = ? AND s.selection_id = ? FOR UPDATE OF c
+                        """)) {
+                    lock.setString(1, studentId);
+                    lock.setLong(2, selectionId);
+                    try (var rows = lock.executeQuery()) {
+                        if (!rows.next()) { connection.commit(); return false; }
+                    }
+                }
                 try (var delete = connection.prepareStatement(
-                        "DELETE FROM demo7_selection WHERE student_id = ? AND course_id = ?")) {
+                        "DELETE FROM demo7_selection WHERE student_id = ? AND selection_id = ?")) {
                     delete.setString(1, studentId);
-                    delete.setString(2, courseId);
+                    delete.setLong(2, selectionId);
                     boolean removed = delete.executeUpdate() == 1;
                     connection.commit();
                     return removed;
