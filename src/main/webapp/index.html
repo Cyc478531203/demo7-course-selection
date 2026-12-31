@@ -19,7 +19,7 @@
     </section>
     <section class="panel login-card">
       <p class="eyebrow">欢迎回来</p><h2>登录选课系统</h2><p class="muted">请输入模拟学生账号，进入课程列表。</p>
-      <form id="login-form" action="api/login" method="post">
+      <form id="login-form" action="api/sessions" method="post">
         <label for="studentId">学号</label><input id="studentId" name="studentId" value="20260001" autocomplete="username" required>
         <label for="password">密码</label><input id="password" name="password" type="password" value="demo123" autocomplete="current-password" required>
         <button class="primary wide" type="submit">登录系统 <span>→</span></button>
@@ -29,6 +29,6 @@
       <p class="account-hint">演示学号：20260001 / 20260002<br>统一密码：demo123</p>
     </section>
   </main>
-  <footer>Java Servlet + Tomcat · 静态 HTML / CSS / JavaScript · 内存模拟数据</footer>
+  <footer>Java Servlet + Tomcat · PostgreSQL / JDBC / DAO · REST API</footer>
 </body>
 </html>

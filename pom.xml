@@ -5,7 +5,7 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>cn.edu</groupId>
   <artifactId>demo7</artifactId>
-  <version>1.0-SNAPSHOT</version>
+  <version>1.1.0-SNAPSHOT</version>
   <name>demo7 - 学生选课系统</name>
   <packaging>war</packaging>
   <properties>

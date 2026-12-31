@@ -11,7 +11,8 @@
   </servlet>
   <servlet-mapping>
     <servlet-name>LoginServlet</servlet-name>
-    <url-pattern>/api/login</url-pattern>
+    <url-pattern>/api/sessions</url-pattern>
+    <url-pattern>/api/sessions/*</url-pattern>
   </servlet-mapping>
   <servlet>
     <servlet-name>CourseServlet</servlet-name>
@@ -20,6 +21,11 @@
   <servlet-mapping>
     <servlet-name>CourseServlet</servlet-name>
     <url-pattern>/api/courses</url-pattern>
+    <url-pattern>/api/courses/*</url-pattern>
+    <url-pattern>/api/selections</url-pattern>
+    <url-pattern>/api/selections/*</url-pattern>
+    <url-pattern>/api/draft-selections</url-pattern>
+    <url-pattern>/api/draft-selections/*</url-pattern>
   </servlet-mapping>
   <session-config>
     <session-timeout>30</session-timeout>

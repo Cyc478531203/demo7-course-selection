@@ -9,7 +9,7 @@ document.querySelector('#login-form').addEventListener('submit', async event => 
   button.disabled = true;
   showMessage('正在登录…');
   try {
-    const result = await request('api/login', 'POST', data);
+    const result = await request('api/sessions', 'POST', data);
     sessionStorage.setItem('demo7.mergeMessage', result.mergeMessage || '');
     location.href = 'courses.html';
   } catch (error) {
