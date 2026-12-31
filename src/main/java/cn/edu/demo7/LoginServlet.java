@@ -50,7 +50,9 @@ public class LoginServlet extends HttpServlet {
         LoginSession.signIn(request, studentId);
         Set<String> draft = GuestCourses.read(request);
         String mergeMessage = "";
-        if (!draft.isEmpty()) {
+        if (!draft.isEmpty() && !SelectionWindow.isOpen()) {
+            mergeMessage = "选课已截止，访客暂选未转为正式选课。";
+        } else if (!draft.isEmpty()) {
             try {
                 mergeMessage = CourseServlet.mergeDraft(studentId, draft);
             } catch (DataAccessException error) {

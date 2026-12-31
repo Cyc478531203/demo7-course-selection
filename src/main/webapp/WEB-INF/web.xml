@@ -4,6 +4,16 @@
          xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-app_6_1.xsd"
          version="6.1" metadata-complete="true">
   <display-name>学生选课系统 · Servlet 课堂版</display-name>
+  <filter>
+    <filter-name>OperationLogFilter</filter-name>
+    <filter-class>cn.edu.demo7.OperationLogFilter</filter-class>
+    <async-supported>true</async-supported>
+  </filter>
+  <filter-mapping>
+    <filter-name>OperationLogFilter</filter-name>
+    <url-pattern>/*</url-pattern>
+    <dispatcher>REQUEST</dispatcher>
+  </filter-mapping>
   <servlet>
     <servlet-name>LoginServlet</servlet-name>
     <servlet-class>cn.edu.demo7.LoginServlet</servlet-class>

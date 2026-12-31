@@ -26,9 +26,10 @@ function check(result, status, expected) {
 }
 function verify(condition, message) { assert.ok(condition, message); checks++; }
 const login = (user, id = '20260001') => user('api/sessions', 'POST', { studentId: id, password: 'demo123' });
+let formalDropId;
 const post = (user, operation, id, guest = false) => {
   const collection = guest ? 'api/draft-selections' : 'api/selections';
-  if (operation === 'drop') return user(collection + '/' + id, 'DELETE');
+  if (operation === 'drop') return user(collection + '/' + (guest ? id : formalDropId), 'DELETE');
   return user(collection, 'POST', operation === 'select' ? {courseId:id} : {action:operation,courseId:id});
 };
 const a = client(), b = client(), guest = client();
@@ -75,8 +76,9 @@ check(await login(newSession), 201);
 const notification = await waiting;
 check(notification, 401);
 verify(notification.body.code === 'SESSION_REPLACED', '原异步长轮询仍即时通知顶号');
+formalDropId = (await newSession('api/selections/CS101')).body.selectionId;
 check(await post(newSession, 'drop', 'CS101'), 200, '退课成功');
-check(await post(newSession, 'drop', 'CS101'), 404, '你尚未选择这门课程');
+check(await post(newSession, 'drop', 'CS101'), 404, '选课记录不存在');
 check(await newSession('api/sessions/current', 'DELETE'), 200, '已退出登录');
 check(await newSession('api/courses'), 401);
 // 在测试库中留下 CS102，用于后续重启整个 Tomcat 的持久化核对。

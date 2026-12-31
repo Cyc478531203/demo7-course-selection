@@ -35,16 +35,22 @@ API 路径相对于应用上下文；返回 UTF-8 JSON 和 `Cache-Control: no-st
 | GET | `api/courses?keyword=Java` | 查询课程列表；保留原五门课程与统计 |
 | GET | `api/courses/{courseId}` | 查询一门课程 |
 | GET | `api/selections` | 当前学生的正式选课列表 |
-| GET | `api/selections/{courseId}` | 一条正式选课记录 |
+| GET | `api/selections/{selectionId}` | 按选课记录 ID 查询自己的选课记录 |
 | POST | `api/selections` | 表单 courseId，新建正式选课；重复提交返回 409 |
 | PUT | `api/selections/{courseId}` | 幂等地确保已选；无请求体，已选时保持不变 |
-| DELETE | `api/selections/{courseId}` | 退掉自己的课程；不存在时返回 404 |
+| DELETE | `api/selections/{selectionId}` | 删除自己的选课记录，释放名额；记录不存在或不属于当前学生时返回 404 |
 | GET/POST | `api/draft-selections` | 查看暂选列表 / 通过表单 courseId 新增暂选 |
 | GET/PUT/DELETE | `api/draft-selections/{courseId}` | 查看 / 幂等暂选 / 取消暂选 |
 
 `GET api/courses?guest=1` 继续提供原访客课程浏览；正式选课资源始终要求会话认证，不能用 guest、studentId 等查询参数冒充学生。资源 OPTIONS 返回适当的 Allow；集合和成员的 HTTP 方法不匹配时返回 405。
 
-POST、PUT 创建资源返回 **201** 和 **Location**；重复 PUT 返回 200 且不会重复占名额。参数错误 400、身份失败 401、不存在 404、重复新增或名额不足 409、不支持表单媒体类型 415、数据库故障 503。删除后重复删除可能返回 404，但数据仍保持已删除状态。PUT/DELETE 的课程编号放在路径中，不使用 action 或请求体。
+POST、PUT 创建正式选课后返回 **201** 和带 `selectionId` 的 **Location**。`selectionId` 是 PostgreSQL 生成的数字 ID，JSON 以字符串传输，以保留 BIGINT 精度。已有记录自动补 ID，原学号与课程号联合主键仍用于防重复。正式选课列表和课程列表也会在本人已选的项目上返回 `selectionId`。PUT 按课程号确认，截止前重复确认返回 200。DELETE 按选课记录 ID 和当前学号删除，重复退课或删除他人记录均返回 404。访客暂选继续按课程号处理。
+
+## 截止时间和操作日志
+
+默认截止时间为 **2026-12-16 16:00（北京时间）**。到达截止时间后，正式与访客选课 POST/PUT 返回 `409 / SELECTION_CLOSED`，登录时的暂选合并也停止增加正式记录。查询、退课、取消暂选和登录照常。服务端在业务入口检查，JDBC 在取得课程锁后写入前用数据库实时时钟再次检查。测试实例可用 `-Ddemo7.selection.deadline=<带时区的 ISO 时间>` 验证截止前后，应用默认值固定，不随重启或跨天改变。
+
+`OperationLogFilter` 记录每个进入应用的 HTTP 请求，包括成功、失败以及异步长轮询完成时的状态。日志包含时间、已识别的学号、方法、资源路径、状态码和耗时，写入 Tomcat 应用日志（通常是 `CATALINA_BASE/logs/catalina.*.log` 或 IDEA 的运行日志）。日志省略请求体、查询串、密码、Cookie 和 Session ID。Filter 只负责记录，选课规则由 Servlet 和 DAO 执行。
 
 方法语义参考 [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html#name-method-definitions)。`UPDATE` 是常见数据库动作名，本系统实际使用标准 HTTP 的 GET、POST、PUT、DELETE。
 
@@ -63,12 +69,12 @@ POST、PUT 创建资源返回 **201** 和 **Location**；重复 PUT 返回 200 �
 1. 登录：观察 `POST api/sessions` 的 Form Data、201、Location 和响应 JSON。
 2. 查询：观察 `GET api/courses?keyword=Java` 的查询参数和课程 JSON。
 3. 点击选课：观察 `PUT api/selections/CS101`，首次 201，重复 PUT 200，不会重复占名额。
-4. 点击退课：观察 `DELETE api/selections/CS101`，退出则为 `DELETE api/sessions/current`。
+4. 点击退课：观察 `DELETE api/selections/{selectionId}`，该 ID 来自课程接口响应。退出则为 `DELETE api/sessions/current`。
 
 也可在当前页面控制台调用 `fetch('api/selections', {method:'POST', body:new URLSearchParams({courseId:'CS101'})})`，观察“集合 POST 创建”与“成员 PUT 幂等确认”的区别。查看请求和响应时不要发布密码、Cookie 或真实数据库凭证截图。
 
 ## 自检
 
-运行 `scripts/check.ps1`：在独立 `demo7_check` 库执行原 DAO 事务、约束和并发检查，再验证迁移后的原业务 HTTP 流程、四方法 REST 边界、重启持久化及数据库故障。只清理测试库，不清理正式 `demo7` 数据。Node.js 仅用于测试，不是 Web 应用运行依赖。另使用本机 Edge 验证实际网页交互，不增加应用运行依赖。
+运行 `scripts/check.ps1`：在独立 `demo7_check` 库检查 DAO 事务、REST、重启持久化、截止时间、数据库故障及 Filter 日志。已启动 PostgreSQL 时可设置 `DEMO7_DB_CONFIG` 为外部配置文件路径，并加 `-SkipDatabaseStart`。Node.js 仅用于测试。
 
 本次结果见 [REST API 自检记录](docs/REST-CHECKS.md)。[旧自检记录](docs/CHECK-REPORT.md)保留为历史资料；已恢复原版可通过 Git 标签查阅。

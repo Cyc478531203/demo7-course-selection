@@ -1,4 +1,4 @@
-param([switch]$SkipBuild)
+param([switch]$SkipBuild, [switch]$SkipDatabaseStart)
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
 $jdk = if ($env:JAVA_HOME) { $env:JAVA_HOME } else { 'D:\JAVA' }
@@ -14,7 +14,7 @@ function Invoke-Checked([string]$Exe, [string[]]$Arguments) {
     & $Exe @Arguments | Tee-Object -FilePath $report -Append
     if ($LASTEXITCODE -ne 0) { throw "Check command failed: $Exe ($LASTEXITCODE)" }
 }
-function Start-CheckTomcat([string]$DbUrl) {
+function Start-CheckTomcat([string]$DbUrl, [string]$Deadline = '2099-01-01T16:00:00+08:00') {
     $probe = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback,18091)
     try { $probe.Start() } catch { throw 'Check port 18091 is occupied; no process was stopped.' }
     finally { $probe.Stop() }
@@ -31,7 +31,7 @@ function Start-CheckTomcat([string]$DbUrl) {
 '@ | Set-Content -LiteralPath "$runtime\conf\server.xml" -Encoding UTF8
     Copy-Item -LiteralPath "$project\target\demo7.war" -Destination "$runtime\webapps\demo7.war" -Force
     $arguments = @("`"-Dcatalina.home=$tomcat`"", "`"-Dcatalina.base=$runtime`"",
-        "`"-Djava.io.tmpdir=$runtime\temp`"", "`"-Ddemo7.db.url=$DbUrl`"", '-Dfile.encoding=UTF-8',
+        "`"-Djava.io.tmpdir=$runtime\temp`"", "`"-Ddemo7.db.url=$DbUrl`"", "-Ddemo7.selection.deadline=$Deadline", '-Dfile.encoding=UTF-8',
         '-Djava.util.logging.manager=org.apache.juli.ClassLoaderLogManager',
         "`"-Djava.util.logging.config.file=$runtime\conf\logging.properties`"", '-cp',
         "`"$tomcat\bin\bootstrap.jar;$tomcat\bin\tomcat-juli.jar`"", 'org.apache.catalina.startup.Bootstrap','start')
@@ -57,14 +57,14 @@ function Stop-CheckTomcat {
 
 Push-Location $project
 try {
-    & "$PSScriptRoot\start-db.ps1"
+    if (!$SkipDatabaseStart) { & "$PSScriptRoot\start-db.ps1" }
     if (!$SkipBuild) { Invoke-Checked $maven @('-B','-ntp','clean','package') }
     $libs = @(Get-ChildItem "$project\target\demo7\WEB-INF\lib" -Filter '*.jar')
     if ($libs.Count -ne 1 -or $libs[0].Name -ne 'postgresql-42.7.14.jar') {
         throw 'Expected only the PostgreSQL JDBC driver in WEB-INF/lib'
     }
     $classpath="$project\target\classes;$project\target\test-classes;$project\target\demo7\WEB-INF\lib\*;$tomcat\lib\servlet-api.jar"
-    $javaArgs=@("-Ddemo7.db.url=$checkUrl",'-cp',$classpath,'cn.edu.demo7.DaoCheck')
+    $javaArgs=@("-Ddemo7.db.url=$checkUrl",'-Ddemo7.selection.deadline=2099-01-01T16:00:00+08:00','-cp',$classpath,'cn.edu.demo7.DaoCheck')
     Invoke-Checked "$jdk\bin\java.exe" ($javaArgs + 'all')
     Invoke-Checked "$jdk\bin\java.exe" ($javaArgs + 'read')
     Invoke-Checked "$jdk\bin\java.exe" ($javaArgs + 'cleanup')
@@ -76,6 +76,19 @@ try {
     Start-CheckTomcat $checkUrl
     Invoke-Checked 'node.exe' @('tests/edge-check.mjs','persistence')
     Stop-CheckTomcat
+    Invoke-Checked "$jdk\bin\java.exe" ($javaArgs + 'seed-deadline')
+    $closedJavaArgs = $javaArgs -replace '2099-01-01','2000-01-01'
+    Invoke-Checked "$jdk\bin\java.exe" ($closedJavaArgs + 'closed')
+    Start-CheckTomcat $checkUrl '2000-01-01T16:00:00+08:00'
+    Invoke-Checked 'node.exe' @('tests/deadline-check.mjs')
+    Stop-CheckTomcat
+    $audit = Get-Content -LiteralPath "$runtime\logs\stderr.log" | Where-Object { $_ -match 'operation time=' }
+    if (!($audit -match 'student=20260001 method=POST path=/api/sessions resource=- status=201') -or
+        !($audit -match 'student=20260001 method=DELETE path=/api/selections/[0-9]+ resource=- status=200') -or
+        !($audit -match 'student=20260001 method=PUT path=/api/selections/CS101 resource=- status=409') -or
+        !($audit -match 'student=- method=PUT path=/api/draft-selections/CS101 resource=- status=409') -or
+        ($audit -match 'demo123|JSESSIONID|audit-query-marker')) { throw 'Operation log check failed' }
+    'PASS: Filter logs login, delete, rejected formal/guest selections and omits credentials and query strings.'
     Start-CheckTomcat 'jdbc:postgresql://127.0.0.1:1/demo7_unavailable'
     Invoke-Checked 'node.exe' @('tests/edge-check.mjs','failure')
     'PASS: build, DAO, JDBC transactions, HTTP regression, application restart, database failure.' |
